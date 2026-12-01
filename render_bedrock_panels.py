@@ -22,7 +22,7 @@ RATES = RATES_LOCAL if RATES_LOCAL.exists() else RATES_EXAMPLE
 DASH = ROOT / "dashboards" / "claude-code-usage.json"
 METRIC = "claude_code_token_usage_tokens_total"
 TYPES = ["input", "output", "cacheCreation", "cacheRead"]
-DS = {"type": "prometheus", "uid": "prometheus"}
+DS = {"type": "prometheus", "uid": "${datasource}"}
 
 
 def load_models():

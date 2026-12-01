@@ -33,9 +33,13 @@ contact listed in `LICENSE`.
 
 - macOS with Homebrew Grafana running as the `local.grafana` service
   (`brew services start grafana`).
-- A Prometheus datasource in Grafana with UID `prometheus`, receiving the
-  tool's metrics. This repo does not set up the collector or Prometheus. Only
-  the dashboard and the Grafana provider are included.
+- A Prometheus datasource in Grafana, receiving the tool's metrics. This repo
+  does not set up the collector or Prometheus. Only the dashboards and the
+  Grafana provider are included.
+
+The dashboards do not hardcode a datasource UID. Each has a `Prometheus`
+variable at the top; pick your datasource there. To use the dashboards on a
+new machine, copy this repo, run `./apply.sh`, and select the datasource.
 
 ## Apply
 
