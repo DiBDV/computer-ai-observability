@@ -1,2 +1,20 @@
+# Private Bedrock rates (per-computer, from Cost Explorer)
 pricing/bedrock-rates.json
+
+# Python
 __pycache__/
+*.pyc
+
+# macOS (Finder, Spotlight, Trash, AppleDouble metadata)
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+Icon?
+
+# Local secrets and per-machine settings
+.env
+.claude/settings.local.json
