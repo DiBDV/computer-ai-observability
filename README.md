@@ -15,8 +15,17 @@ contact listed in `LICENSE`.
 - [Usage guide](docs/usage.md): step-by-step setup on one computer, from
   telemetry settings to the first dashboard view.
 
+## Versioning
+
+Releases follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
+Each release is an annotated git tag such as `v0.1.0`. Changes are listed in
+[`CHANGELOG.md`](CHANGELOG.md) under `[Unreleased]` until a release is cut.
+While the major version is 0, minor versions may change dashboard layouts or
+file names.
+
 ## Contents
 
+- `CHANGELOG.md`: release history.
 - `apply.sh`: writes a Grafana dashboard provider for this repo's
   `dashboards/` folder (Grafana folder `AI Assistant`), then restarts the
   local Grafana service.
