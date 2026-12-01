@@ -1,0 +1,980 @@
+{
+  "uid": "claude-code-usage",
+  "title": "Claude Code usage (local)",
+  "tags": [
+    "local",
+    "ai-assistant",
+    "cost",
+    "tokens"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Bedrock cost (USD)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(max_over_time(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"input\"}[$__range])) * 1.0 + sum(max_over_time(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"output\"}[$__range])) * 5.0 + sum(max_over_time(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheCreation\"}[$__range])) * 1.25 + sum(max_over_time(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheRead\"}[$__range])) * 0.1) / 1000000",
+          "legendFormat": "prompts up to 100K"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(max_over_time(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"input\"}[$__range])) * 2.0 + sum(max_over_time(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"output\"}[$__range])) * 10.0 + sum(max_over_time(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheCreation\"}[$__range])) * 2.5 + sum(max_over_time(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheRead\"}[$__range])) * 0.2) / 1000000",
+          "legendFormat": "prompts over 100K"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Estimated Bedrock cost for the selected range, from token counts x the rates in pricing/bedrock-rates.json (local copy of the example). Estimate only, not a bill. Two totals: prompts up to 100K tokens at standard rates, and all prompts at long-context rates. The real bill falls between them. Models without rates are not counted; see the Models without rates panel."
+    },
+    {
+      "id": 2,
+      "title": "Sessions",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(claude_code_session_count_total[$__range]))",
+          "legendFormat": "",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Number of Claude Code sessions in the selected range, one per session ID."
+    },
+    {
+      "id": 3,
+      "title": "Total tokens",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(claude_code_token_usage_tokens_total[$__range]))",
+          "legendFormat": "",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "All tokens in the selected range (input, output, cache read and cache creation), summed across sessions."
+    },
+    {
+      "id": 4,
+      "title": "Cache hit ratio",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(claude_code_token_usage_tokens_total{type=\"cacheRead\"}[$__range])) / sum(max_over_time(claude_code_token_usage_tokens_total{type=~\"cacheRead|cacheCreation|input\"}[$__range]))",
+          "legendFormat": "",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Share of input-side tokens served from the prompt cache: cache read divided by cache read + cache creation + input. Higher means more reuse."
+    },
+    {
+      "id": 5,
+      "title": "Bedrock cost over time (USD)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"input\"}[5m])) * 1.0 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"output\"}[5m])) * 5.0 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheCreation\"}[5m])) * 1.25 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheRead\"}[5m])) * 0.1) / 1000000",
+          "legendFormat": "up to 100K"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"input\"}[5m])) * 2.0 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"output\"}[5m])) * 10.0 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheCreation\"}[5m])) * 2.5 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheRead\"}[5m])) * 0.2) / 1000000",
+          "legendFormat": "over 100K"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Bedrock cost added per 5-minute window, using the billed rates. Spikes show when work happened. Zero means no tokens in that window. Covers claude-haiku-5-5 only."
+    },
+    {
+      "id": 6,
+      "title": "Client-reported cost per day (USD)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(claude_code_cost_usage_USD_total[$__range]))",
+          "legendFormat": "today"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "description": "Client-reported cost since local midnight (00:00:00) today, reset each day. Not the billed amount; see the Bedrock panels.",
+      "timeFrom": "now/d"
+    },
+    {
+      "id": 7,
+      "title": "Tokens by type over time",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (type) (increase(claude_code_token_usage_tokens_total[5m]))",
+          "legendFormat": "{{type}}",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Tokens added in each 5-minute window, split into input, output, cacheRead and cacheCreation. A plateau means steady activity; zero means nothing was used in that window."
+    },
+    {
+      "id": 8,
+      "title": "Tokens by model (selected range)",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (model) (max_over_time(claude_code_token_usage_tokens_total[$__range]))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Value",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "model": "Model",
+              "Value": "Tokens"
+            }
+          }
+        }
+      ],
+      "description": "Total tokens per model in the selected range, summed across sessions. Sorted with the largest first."
+    },
+    {
+      "id": 9,
+      "title": "Sessions over time",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(claude_code_session_count_total[5m]))",
+          "legendFormat": "sessions",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "New session starts per 5-minute window. A new session shows 0 until its second sample arrives, because increase() needs two points."
+    },
+    {
+      "id": 10,
+      "title": "Active time by type",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (type) (increase(claude_code_active_time_seconds_total[5m]))",
+          "legendFormat": "{{type}}",
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Seconds of active time added per 5-minute window, split by type (cli or user)."
+    },
+    {
+      "id": 11,
+      "title": "Models without rates",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(count by (model) (claude_code_token_usage_tokens_total) unless on (model) count by (model) (claude_code_token_usage_tokens_total{model=~\"claude-haiku-5-5\"})) or vector(0)",
+          "legendFormat": "models"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "description": "Number of telemetry models that have no entry in pricing/bedrock-rates.json. Above 0 means the Bedrock cost panels miss some usage. Add the model's rates, then run render_bedrock_panels.py."
+    },
+    {
+      "id": 12,
+      "title": "Cache health by session",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (session_id) (max_over_time(claude_code_token_usage_tokens_total{type=\"cacheRead\"}[$__range]))",
+          "legendFormat": "reads",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (session_id) (max_over_time(claude_code_token_usage_tokens_total{type=\"cacheCreation\"}[$__range]))",
+          "legendFormat": "writes",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (session_id) (max_over_time(claude_code_token_usage_tokens_total{type=\"cacheRead\"}[$__range])) / (sum by (session_id) (max_over_time(claude_code_token_usage_tokens_total{type=\"cacheRead\"}[$__range])) + sum by (session_id) (max_over_time(claude_code_token_usage_tokens_total{type=\"cacheCreation\"}[$__range])) + sum by (session_id) (max_over_time(claude_code_token_usage_tokens_total{type=\"input\"}[$__range])))",
+          "legendFormat": "hit",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "session_id": "Session",
+              "Value #A": "Cache reads",
+              "Value #B": "Cache writes",
+              "Value #C": "Hit ratio"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hit ratio"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.8
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cache reads"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cache writes"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Cache reads",
+            "desc": true
+          }
+        ]
+      },
+      "description": "One row per session in the selected range. Hit ratio = cache reads / (cache reads + cache writes + input). Rules of thumb: 90% or more is healthy; 80-90% is worth checking; below 80% means the prompt prefix keeps changing (model, effort, tool or MCP changes) or the session goes cold after breaks. Cache writes should stay small next to cache reads in a steady session."
+    },
+    {
+      "id": 13,
+      "title": "Outlier sessions",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(sum by (session_id) (max_over_time(claude_code_token_usage_tokens_total{type=\"cacheRead\"}[$__range])) > 3 * quantile(0.5, sum by (session_id) (max_over_time(claude_code_token_usage_tokens_total{type=\"cacheRead\"}[$__range])))) or vector(0)",
+          "legendFormat": "outliers"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "description": "Sessions whose cache reads are more than 3x the median session in the selected range. Usually a session that ran too long. Start a new session at the next task boundary, or compact earlier."
+    },
+    {
+      "id": 14,
+      "title": "Hit ratio (all sessions)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 41,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(claude_code_token_usage_tokens_total{type=\"cacheRead\"}[$__range])) / (sum(max_over_time(claude_code_token_usage_tokens_total{type=\"cacheRead\"}[$__range])) + sum(max_over_time(claude_code_token_usage_tokens_total{type=\"cacheCreation\"}[$__range])) + sum(max_over_time(claude_code_token_usage_tokens_total{type=\"input\"}[$__range])))",
+          "legendFormat": "hit ratio"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "description": "Cache reads / all input-side tokens across the selected range. Rules of thumb: 90% or more is healthy, 80-90% is worth checking, below 80% the prompt prefix is changing too often."
+    },
+    {
+      "id": 15,
+      "title": "Cost this month (client-reported)",
+      "type": "stat",
+      "timeFrom": "now/M",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(claude_code_cost_usage_USD_total[$__range]))",
+          "legendFormat": "Cost this month (client-reported)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "description": "Client-reported cost from 1st of the current calendar month to now. Not the billed amount; see Bedrock cost panels."
+    },
+    {
+      "id": 16,
+      "title": "Tokens this month",
+      "type": "stat",
+      "timeFrom": "now/M",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 45,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(claude_code_token_usage_tokens_total[$__range]))",
+          "legendFormat": "Tokens this month"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "description": "All token types from the AI tool on this laptop, current calendar month to now."
+    },
+    {
+      "id": 17,
+      "title": "Sessions this month",
+      "type": "stat",
+      "timeFrom": "now/M",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 45,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(claude_code_session_count_total[$__range]))",
+          "legendFormat": "Sessions this month"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "description": "Sessions started in the current calendar month to now."
+    },
+    {
+      "id": 18,
+      "title": "Daily client-reported cost, this month (USD)",
+      "type": "barchart",
+      "timeFrom": "now/M",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(claude_code_cost_usage_USD_total[1d]))",
+          "legendFormat": "cost"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "description": "Client-reported cost per calendar day in the current month."
+    },
+    {
+      "id": 19,
+      "title": "Client-reported cost, past 7 days (USD)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(claude_code_cost_usage_USD_total[7d]))",
+          "legendFormat": "7 days"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "description": "Client-reported cost over the last 7 days, rolling. Not the billed amount; see the Bedrock panels."
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}
