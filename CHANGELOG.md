@@ -1,3 +1,4 @@
+<!-- markdownlint-disable MD024 -->
 # Changelog
 
 All notable changes to this project are documented here.
@@ -7,6 +8,21 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Versions are git tags of the form `vMAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-04
+
+### Added
+
+- "Bedrock cost over time (USD)" splits the standard tier by token type
+  (input, output, cache writes, cache reads), because Bedrock prices each
+  type differently.
+- Page `docs/how-it-works.md`: the path from Claude Code to Grafana, with
+  checks for each step.
+
+### Changed
+
+- The long-context tier in "Bedrock cost over time (USD)" is one total line,
+  labelled "over 100K (all types)".
 
 ## [0.1.0] - 2026-12-01
 

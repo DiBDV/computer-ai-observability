@@ -5,7 +5,8 @@ Reads the rates file and rewrites three panels in
 dashboards/claude-code-usage.json:
 
 - Bedrock cost (USD): total for the selected range, two tiers.
-- Bedrock cost over time (USD): cost per 5-minute window, two tiers.
+- Bedrock cost over time (USD): cost per 5-minute window. Standard tier
+  split by token type, long-context tier as one total.
 - Models without rates: count of telemetry models that have no entry.
 
 Run after editing the rates file, then run apply.sh.
@@ -43,10 +44,13 @@ def total_expr(models, tier):
     return "(" + " + ".join(terms) + ") / 1000000" if terms else "vector(0)"
 
 
-def window_expr(models, tier):
+def window_expr(models, tier, only_type=None):
+    """Cost per 5-minute window for one tier; optionally one token type."""
     terms = []
     for name, spec in models.items():
         for typ in TYPES:
+            if only_type is not None and typ != only_type:
+                continue
             rate = spec[tier].get(typ)
             if rate is None:
                 continue
@@ -212,11 +216,29 @@ def main():
         "rates are not counted; see the Models without rates panel."
     )
 
+    # Standard tier is split by token type, because Bedrock prices cache
+    # writes, cache reads, input and output differently. One line per type
+    # keeps a cache-heavy hour from looking like an input-heavy one.
+    type_labels = {"input": "input", "output": "output",
+                   "cacheCreation": "cache writes", "cacheRead": "cache reads"}
     over_time = by_title["Bedrock cost over time (USD)"]
     over_time["targets"] = [
-        target("A", window_expr(models, "standard"), "up to 100K"),
-        target("B", window_expr(models, "longContext"), "over 100K"),
+        target(chr(ord("A") + i),
+               window_expr(models, "standard", typ),
+               f"up to 100K: {type_labels[typ]}")
+        for i, typ in enumerate(TYPES)
+    ] + [
+        target(chr(ord("A") + len(TYPES)),
+               window_expr(models, "longContext"),
+               "over 100K (all types)"),
     ]
+    over_time["description"] = (
+        "Estimated Bedrock cost per 5-minute window, from token counts x the "
+        "rates in pricing/bedrock-rates.json. Prompts up to 100K tokens are "
+        "split by token type (input, output, cache writes, cache reads), "
+        "because each type has its own rate. Prompts over 100K tokens are "
+        "one line at long-context rates. Estimate only, not a bill."
+    )
 
     add_session_health(panels, by_title)
 

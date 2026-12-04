@@ -187,8 +187,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"input\"}[5m])) * 1.0 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"output\"}[5m])) * 5.0 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheCreation\"}[5m])) * 1.25 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheRead\"}[5m])) * 0.1) / 1000000",
-          "legendFormat": "up to 100K"
+          "expr": "(sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"input\"}[5m])) * 1.0) / 1000000",
+          "legendFormat": "up to 100K: input"
         },
         {
           "refId": "B",
@@ -196,8 +196,35 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
+          "expr": "(sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"output\"}[5m])) * 5.0) / 1000000",
+          "legendFormat": "up to 100K: output"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheCreation\"}[5m])) * 1.25) / 1000000",
+          "legendFormat": "up to 100K: cache writes"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheRead\"}[5m])) * 0.1) / 1000000",
+          "legendFormat": "up to 100K: cache reads"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "expr": "(sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"input\"}[5m])) * 2.0 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"output\"}[5m])) * 10.0 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheCreation\"}[5m])) * 2.5 + sum(increase(claude_code_token_usage_tokens_total{model=\"claude-haiku-5-5\",type=\"cacheRead\"}[5m])) * 0.2) / 1000000",
-          "legendFormat": "over 100K"
+          "legendFormat": "over 100K (all types)"
         }
       ],
       "fieldConfig": {
@@ -210,7 +237,7 @@
         "overrides": []
       },
       "options": {},
-      "description": "Bedrock cost added per 5-minute window, using the billed rates. Spikes show when work happened. Zero means no tokens in that window. Covers claude-haiku-5-5 only."
+      "description": "Estimated Bedrock cost per 5-minute window, from token counts x the rates in pricing/bedrock-rates.json. Prompts up to 100K tokens are split by token type (input, output, cache writes, cache reads), because each type has its own rate. Prompts over 100K tokens are one line at long-context rates. Estimate only, not a bill."
     },
     {
       "id": 6,
