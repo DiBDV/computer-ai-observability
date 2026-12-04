@@ -4,6 +4,14 @@ Local monitoring for AI coding tool usage on a computer. A Grafana dashboard
 reads the tool's OpenTelemetry metrics and shows token use, estimated Bedrock
 cost, and prompt-cache health.
 
+## Supported tools
+
+- **Claude Code** (on Amazon Bedrock): supported now. The dashboards read the
+  `claude_code_*` metrics that Claude Code exports.
+- **OpenCode**: planned, not supported yet. OpenCode exports OpenTelemetry
+  logs and traces, not the metrics these dashboards read. Support needs a
+  collector step that turns them into metrics, which is not written.
+
 ## License
 
 Free for noncommercial use under the PolyForm Noncommercial License 1.0.0 (see
@@ -14,6 +22,8 @@ contact listed in `LICENSE`.
 
 - [Usage guide](docs/usage.md): step-by-step setup on one computer, from
   telemetry settings to the first dashboard view.
+- [How it works](docs/how-it-works.md): the path a metric takes from
+  Claude Code to Grafana, with checks for each step.
 
 ## Versioning
 
