@@ -1,13 +1,14 @@
 # computer-ai-observability
 
 Local monitoring for AI coding tool usage on a computer. A Grafana dashboard
-reads the tool's OpenTelemetry metrics and shows token use, estimated Bedrock
-cost, and prompt-cache health.
+reads the tool's OpenTelemetry metrics and shows token use, estimated cost,
+and prompt-cache health. A `Provider` variable switches between Amazon
+Bedrock, the Anthropic API and any other provider the telemetry reports.
 
 ## Supported tools
 
-- **Claude Code** (on Amazon Bedrock): supported now. The dashboards read the
-  `claude_code_*` metrics that Claude Code exports.
+- **Claude Code** (on Amazon Bedrock or the Anthropic API): supported now.
+  The dashboards read the `claude_code_*` metrics that Claude Code exports.
 - **OpenCode**: planned, not supported yet. OpenCode exports OpenTelemetry
   logs and traces, not the metrics these dashboards read. Support needs a
   collector step that turns them into metrics, which is not written.
@@ -42,9 +43,11 @@ file names.
 - `dashboards/claude-code-usage.json`: the AI usage dashboard.
 - `dashboards/node-exporter.json`: a host dashboard for the computer itself
   (CPU, memory, disk, network, load), from the node exporter metrics.
+- `pricing/anthropic-rates.json`: Anthropic API list prices per model, with
+  the source and the date they were checked. Review it before you rely on it.
 - `pricing/bedrock-rates.example.json`: example Bedrock rates per model. It
   is not a source of truth. Each computer needs its own rates (see below).
-- `render_bedrock_panels.py`: rebuilds the cost panels from the rates file.
+- `render_bedrock_panels.py`: rebuilds the cost panels from the rates files.
 - `tool-telemetry.env.example`: telemetry variables for the AI tool's user
   settings.
 
@@ -80,14 +83,29 @@ settings `env` block. Do not commit real values.
 - Leave `OTEL_LOG_USER_PROMPTS` unset. Prompt text should not reach the
   telemetry store.
 
-## Bedrock cost panels
+## Cost panels
 
-The cost panels multiply token counts by per-model rates, one entry per
-telemetry model id.
+The cost panels multiply token counts by per-model rates. Rates are kept per
+provider, because the same model id can cost different amounts on Bedrock and
+on the Anthropic API.
 
-**The rates are an example.** Providers, regions and the mix of models differ
-from one computer to another, so the shipped values are not a reliable price
-list. Set up your own rates before trusting the cost panels:
+The `Provider` variable at the top of the dashboard filters every panel by the
+`anthropic_provider` label that Claude Code puts on its metrics (`bedrock`,
+`firstParty`, and so on). The default is All. The cost panels are named
+"Estimated cost (USD)" and "Estimated cost over time (USD)".
+
+| Provider | Rates file | Source |
+| --- | --- | --- |
+| `firstParty` (Anthropic API) | `pricing/anthropic-rates.json` | Anthropic list prices, shipped in this repo |
+| `bedrock` | `pricing/bedrock-rates.json` | Your own Cost Explorer data, git-ignored |
+
+Rates apply only to series with `anthropic_custom_base_url="false"`. Usage
+through a custom base URL, for example a local model server, is not priced and
+is counted in the "Models without rates" panel.
+
+**The Bedrock rates in the repo are an example.** Providers, regions and the
+mix of models differ from one computer to another, so the shipped values are
+not a reliable price list. Set up your own before trusting the Bedrock cost:
 
 1. Copy the example to a local file. The local file is git-ignored:
 
@@ -97,21 +115,30 @@ list. Set up your own rates before trusting the cost panels:
 
 2. Replace the values with rates derived from your own Cost Explorer data
    (see the steps below). Remove the example entries you don't use.
-3. Run `python3 render_bedrock_panels.py`. It prints which rates file it used.
-   Without a local file it falls back to the example.
+3. Run `python3 render_bedrock_panels.py`. It prints which rates files it
+   used. Without a local Bedrock file it falls back to the example.
 4. Run `./apply.sh`.
+
+The Anthropic API rates follow Anthropic's published list prices, with cache
+writes at the 5-minute price. They do not include Batch API, fast mode or
+US-only inference pricing. Check `pricing/anthropic-rates.json` against the
+[pricing page](https://platform.claude.com/docs/en/about-claude/pricing) when
+prices change.
 
 The telemetry has no per-request prompt size, so the panels show two totals:
 prompts up to 100K tokens at standard rates, and all prompts at long-context
-rates. The true cost falls between them.
+rates. The true cost falls between them. Only some models have a separate
+long-context price. For the others the two rates are equal.
 
 Adding a model:
 
-1. Check the "Models without rates" panel. Its value is the number of models
-   with no entry.
-2. Get the model's rates from Cost Explorer. Use a read-only AWS profile with
-   Cost Explorer access. Divide each usage type's cost by its billed quantity.
-3. Add an entry under `models` with `standard` and `longContext` rates.
+1. Check the "Models without rates" panel. Its value is the number of
+   (model, provider) pairs with no entry.
+2. For Bedrock, get the model's rates from Cost Explorer. Use a read-only AWS
+   profile with Cost Explorer access. Divide each usage type's cost by its
+   billed quantity. For the Anthropic API, copy the list price.
+3. Add an entry under `models` with `standard` and `longContext` rates in the
+   matching rates file.
 4. Run `python3 render_bedrock_panels.py`, then `./apply.sh`.
 
 The panels are estimates. Cost Explorer shows account-level billing. If the

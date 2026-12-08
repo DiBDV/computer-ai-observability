@@ -9,6 +9,37 @@ Versions are git tags of the form `vMAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
 
+### Added
+
+- `Provider` dashboard variable. It filters every panel by the
+  `anthropic_provider` label (`bedrock`, `firstParty`, and so on). The
+  default is All.
+- Cost estimates for the Anthropic API. `pricing/anthropic-rates.json` holds
+  list prices for Haiku 5.5, Sonnet 5.5, Opus 5.5 and Fable 5.2, with the
+  source and the date they were checked.
+
+### Changed
+
+- The cost panels are renamed "Estimated cost (USD)" and "Estimated cost over
+  time (USD)", because they now cover more than Bedrock. Saved links and
+  alert rules that use the old titles need updating.
+- Rates are matched on model and provider. The same model id can cost
+  different amounts on Bedrock and the Anthropic API, so each provider uses
+  its own rates file.
+- Rates apply only to series with `anthropic_custom_base_url="false"`. Usage
+  through a custom base URL, such as a local model server, is not priced and
+  is counted in "Models without rates".
+- "Models without rates" counts (model, provider) pairs. Its query is
+  refreshed every time `render_bedrock_panels.py` runs.
+- `render_bedrock_panels.py` reads both rates files. Use of the Bedrock
+  example file as a fallback is unchanged.
+
+### Fixed
+
+- A model with no data no longer makes the whole cost total disappear.
+- Panels written by `render_bedrock_panels.py` use the `Prometheus`
+  datasource variable instead of the fixed UID `prometheus`.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

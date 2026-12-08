@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
-"""Rebuild the Bedrock cost panels in the AI usage dashboard.
+"""Rebuild the cost panels in the AI usage dashboard.
 
 Reads the rates file and rewrites three panels in
 dashboards/claude-code-usage.json:
 
-- Bedrock cost (USD): total for the selected range, two tiers.
-- Bedrock cost over time (USD): cost per 5-minute window. Standard tier
+- Estimated cost (USD): total for the selected range, two tiers.
+- Estimated cost over time (USD): cost per 5-minute window. Standard tier
   split by token type, long-context tier as one total.
 - Models without rates: count of telemetry models that have no entry.
 
-Run after editing the rates file, then run apply.sh.
+A dashboard variable `provider` (label anthropic_provider: bedrock,
+firstParty, ...) filters every panel. Cost is priced per provider, so
+Bedrock and direct API usage each use their own rates file. Rates apply
+only to series with anthropic_custom_base_url="false"; usage through a
+custom base URL (for example a local server) is not priced and shows up
+in the Models without rates panel.
+
+Run after editing a rates file, then run apply.sh.
 """
 import json
 import pathlib
+import re
 
 ROOT = pathlib.Path(__file__).resolve().parent
 # Local rates (git-ignored) win over the shared example. Rates differ per
@@ -26,20 +34,42 @@ TYPES = ["input", "output", "cacheCreation", "cacheRead"]
 DS = {"type": "prometheus", "uid": "${datasource}"}
 
 
+RATE_FILES = [
+    (RATES, "bedrock"),
+    (ROOT / "pricing" / "anthropic-rates.json", "firstParty"),
+]
+
+
 def load_models():
-    return json.loads(RATES.read_text())["models"]
+    """List of (model, provider, spec). Telemetry labels each series with
+    anthropic_provider, and the same model id can appear under both
+    providers at different prices, so rates are matched on both labels."""
+    out = []
+    for path, default_provider in RATE_FILES:
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text())
+        provider = data.get("provider", default_provider)
+        out += [(name, provider, spec) for name, spec in data["models"].items()]
+    return out
+
+
+def sel(name, provider, typ=None):
+    t = f',type="{typ}"' if typ else ""
+    return (f'{{model="{name}",anthropic_provider="{provider}",'
+            f'anthropic_custom_base_url="false"{t}}}')
 
 
 def total_expr(models, tier):
     terms = []
-    for name, spec in models.items():
+    for name, provider, spec in models:
         for typ in TYPES:
             rate = spec[tier].get(typ)
             if rate is None:
                 continue
             terms.append(
-                f'sum(max_over_time({METRIC}{{model="{name}",type="{typ}"}}'
-                f"[$__range])) * {rate}"
+                f'(sum(max_over_time({METRIC}{sel(name, provider, typ)}'
+                f"[$__range])) * {rate} or vector(0))"
             )
     return "(" + " + ".join(terms) + ") / 1000000" if terms else "vector(0)"
 
@@ -47,7 +77,7 @@ def total_expr(models, tier):
 def window_expr(models, tier, only_type=None):
     """Cost per 5-minute window for one tier; optionally one token type."""
     terms = []
-    for name, spec in models.items():
+    for name, provider, spec in models:
         for typ in TYPES:
             if only_type is not None and typ != only_type:
                 continue
@@ -55,17 +85,21 @@ def window_expr(models, tier, only_type=None):
             if rate is None:
                 continue
             terms.append(
-                f'sum(increase({METRIC}{{model="{name}",type="{typ}"}}'
-                f"[5m])) * {rate}"
+                f'(sum(increase({METRIC}{sel(name, provider, typ)}'
+                f"[5m])) * {rate} or vector(0))"
             )
     return "(" + " + ".join(terms) + ") / 1000000" if terms else "vector(0)"
 
 
 def unpriced_expr(models):
-    priced = "|".join(models)
+    """Count of (model, provider) pairs in telemetry with no rates entry."""
+    pairs = " or ".join(
+        f'{METRIC}{sel(name, provider)}' for name, provider, _ in models
+    )
+    by = "model, anthropic_provider"
     return (
-        f"count(count by (model) ({METRIC}) unless on (model) "
-        f'count by (model) ({METRIC}{{model=~"{priced}"}})) or vector(0)'
+        f"count(count by ({by}) ({METRIC}) unless on ({by}) "
+        f"count by ({by}) ({pairs})) or vector(0)"
     )
 
 
@@ -196,20 +230,63 @@ def add_session_health(panels, by_title):
         })
 
 
+RENAMES = {
+    "Bedrock cost (USD)": "Estimated cost (USD)",
+    "Bedrock cost over time (USD)": "Estimated cost over time (USD)",
+}
+PROVIDER_FILTER = 'anthropic_provider=~"$provider"'
+SELECTOR = re.compile(r"\b(claude_code_\w+_total)(\{[^}]*\})?")
+
+
+def add_provider_filter(expr):
+    """Add the provider variable to every claude_code_* selector."""
+    def fix(m):
+        name, body = m.group(1), m.group(2)
+        if body and PROVIDER_FILTER in body:
+            return m.group(0)
+        inner = body[1:-1] + "," if body else ""
+        return f"{name}{{{inner}{PROVIDER_FILTER}}}"
+    return SELECTOR.sub(fix, expr)
+
+
+def provider_variable():
+    return {
+        "name": "provider",
+        "label": "Provider",
+        "type": "query",
+        "datasource": DS,
+        "query": {"query": f"label_values({METRIC}, anthropic_provider)",
+                  "refId": "provider"},
+        "definition": f"label_values({METRIC}, anthropic_provider)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": True,
+        "includeAll": True,
+        "allValue": ".*",
+        "current": {"selected": True, "text": ["All"], "value": ["$__all"]},
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": False,
+    }
+
+
 def main():
     models = load_models()
     dash = json.loads(DASH.read_text())
     panels = dash["panels"]
+    for panel in panels:
+        panel["title"] = RENAMES.get(panel["title"], panel["title"])
     by_title = {p["title"]: p for p in panels}
 
-    cost = by_title["Bedrock cost (USD)"]
+    cost = by_title["Estimated cost (USD)"]
     cost["targets"] = [
         target("A", total_expr(models, "standard"), "prompts up to 100K"),
         target("B", total_expr(models, "longContext"), "prompts over 100K"),
     ]
     cost["description"] = (
-        "Estimated Bedrock cost for the selected range, from token counts x "
-        "the rates in pricing/bedrock-rates.json (local copy of the example). "
+        "Estimated cost for the selected range and providers, from token counts x "
+        "the rates in pricing/*-rates.json (Bedrock and direct API each have "
+        "their own). "
         "Estimate only, not a bill. Two totals: "
         "prompts up to 100K tokens at standard rates, and all prompts at "
         "long-context rates. The real bill falls between them. Models without "
@@ -221,7 +298,7 @@ def main():
     # keeps a cache-heavy hour from looking like an input-heavy one.
     type_labels = {"input": "input", "output": "output",
                    "cacheCreation": "cache writes", "cacheRead": "cache reads"}
-    over_time = by_title["Bedrock cost over time (USD)"]
+    over_time = by_title["Estimated cost over time (USD)"]
     over_time["targets"] = [
         target(chr(ord("A") + i),
                window_expr(models, "standard", typ),
@@ -233,8 +310,8 @@ def main():
                "over 100K (all types)"),
     ]
     over_time["description"] = (
-        "Estimated Bedrock cost per 5-minute window, from token counts x the "
-        "rates in pricing/bedrock-rates.json. Prompts up to 100K tokens are "
+        "Estimated cost per 5-minute window for the selected providers, from "
+        "token counts x the pricing/*-rates.json rates. Prompts up to 100K tokens are "
         "split by token type (input, output, cache writes, cache reads), "
         "because each type has its own rate. Prompts over 100K tokens are "
         "one line at long-context rates. Estimate only, not a bill."
@@ -242,7 +319,10 @@ def main():
 
     add_session_health(panels, by_title)
 
-    if "Models without rates" not in by_title:
+    if "Models without rates" in by_title:
+        by_title["Models without rates"]["targets"] = [
+            target("A", unpriced_expr(models), "models")]
+    else:
         new_id = max(p["id"] for p in panels) + 1
         panels.append({
             "id": new_id,
@@ -259,16 +339,23 @@ def main():
                             "overrides": []},
             "options": {"colorMode": "background", "graphMode": "none"},
             "description": (
-                "Number of telemetry models that have no entry in "
-                "pricing/bedrock-rates.json. Above 0 means the Bedrock "
+                "Number of telemetry (model, provider) pairs with no entry in "
+                "the pricing/*-rates.json files. Above 0 means the cost "
                 "cost panels miss some usage. Add the model's rates, then run "
                 "render_bedrock_panels.py."
             ),
         })
 
+    for panel in panels:
+        for t in panel.get("targets", []):
+            t["expr"] = add_provider_filter(t["expr"])
+    tmpl = dash.setdefault("templating", {}).setdefault("list", [])
+    if not any(v["name"] == "provider" for v in tmpl):
+        tmpl.append(provider_variable())
+
     DASH.write_text(json.dumps(dash, indent=2, ensure_ascii=False) + "\n")
-    print("rates file:", RATES.relative_to(ROOT))
-    print("priced models:", ", ".join(models))
+    print("rates files:", ", ".join(str(p.relative_to(ROOT)) for p, _ in RATE_FILES if p.exists()))
+    print("priced models:", ", ".join(f"{n} ({p})" for n, p, _ in models))
     print("dashboard updated:", DASH.name)
 
 

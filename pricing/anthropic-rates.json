@@ -1,0 +1,29 @@
+{
+  "_unit": "USD per 1,000,000 tokens, Anthropic first-party API list prices",
+  "_provider": "firstParty",
+  "_source": "https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-08). Cache writes use the 5-minute price (1.25x input). Cache reads follow the per-model multiplier on that page. Claude Code uses the 5-minute cache. No batch, fast mode or US-only (1.1x) pricing is applied.",
+  "_how_to_add_a_model": "Add an entry under models with the telemetry model id (the model label seen with anthropic_provider=firstParty). Only Haiku 5.5 has a separate over-100K tier; for other models set longContext equal to standard. Then run monitoring/render_bedrock_panels.py and monitoring/apply.sh.",
+  "provider": "firstParty",
+  "models": {
+    "claude-haiku-5-5": {
+      "source": "List price. Over-100K tier applies per request, to the whole prompt including cache reads and writes.",
+      "standard": {"input": 0.10, "output": 0.50, "cacheCreation": 0.125, "cacheRead": 0.01},
+      "longContext": {"input": 0.50, "output": 2.50, "cacheCreation": 0.625, "cacheRead": 0.05}
+    },
+    "claude-sonnet-5-5": {
+      "source": "List price. No long-context premium; full 1M context at standard rates.",
+      "standard": {"input": 2.00, "output": 10.00, "cacheCreation": 2.50, "cacheRead": 0.10},
+      "longContext": {"input": 2.00, "output": 10.00, "cacheCreation": 2.50, "cacheRead": 0.10}
+    },
+    "claude-opus-5-5": {
+      "source": "List price. No long-context premium. Not yet seen in telemetry.",
+      "standard": {"input": 4.00, "output": 20.00, "cacheCreation": 5.00, "cacheRead": 0.20},
+      "longContext": {"input": 4.00, "output": 20.00, "cacheCreation": 5.00, "cacheRead": 0.20}
+    },
+    "claude-fable-5-2": {
+      "source": "List price. No long-context premium. Not yet seen in telemetry.",
+      "standard": {"input": 8.00, "output": 40.00, "cacheCreation": 10.00, "cacheRead": 0.20},
+      "longContext": {"input": 8.00, "output": 40.00, "cacheCreation": 10.00, "cacheRead": 0.20}
+    }
+  }
+}

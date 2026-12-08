@@ -6,7 +6,8 @@ telemetry settings to the first dashboard view.
 ## What you get
 
 - A local Grafana dashboard in the `AI Assistant` folder. It shows token
-  use, estimated Bedrock cost, and prompt-cache health.
+  use, estimated cost, and prompt-cache health, with a `Provider` variable to
+  switch between Amazon Bedrock and the Anthropic API.
 - `apply.sh`, which installs the Grafana provider and restarts Grafana.
 - `render_bedrock_panels.py`, which rebuilds the cost panels from your
   own rates file.
@@ -102,9 +103,15 @@ the last 6 hours.
 
 ## Step 5: Set your own cost rates
 
-The shipped rates are an example. They are not a price list for your
+Cost is priced per provider. Usage on the Anthropic API (`firstParty`) uses
+`pricing/anthropic-rates.json`, which holds Anthropic's list prices. Usage on
+Amazon Bedrock uses `pricing/bedrock-rates.json`, which you create from your
+own billing data. Skip the rest of this step if you only use the Anthropic
+API.
+
+The shipped Bedrock rates are an example. They are not a price list for your
 computer. Providers, regions, and model mix differ, so replace them
-before you trust the cost panels.
+before you trust the Bedrock cost.
 
 1. Copy the example to a local file. The local file is git-ignored:
 
@@ -143,20 +150,28 @@ before you trust the cost panels.
    ./apply.sh
    ```
 
-   The script prints which rates file it used. If the local file does not
-   exist, it falls back to the example.
+   The script prints which rates files it used. If the local Bedrock file
+   does not exist, it falls back to the example.
 
 ## Step 6: Check the result
 
 - The **Models without rates** panel should show `0`. A higher number
   means some usage is not in the cost panels. Add rates for that model.
-- The **Bedrock cost (USD)** panel shows two totals. Prompts up to 100K
+- The **Estimated cost (USD)** panel shows two totals. Prompts up to 100K
   tokens use standard rates. All prompts use long-context rates. The
   real cost falls between them, because telemetry has no per-request
   prompt size.
 
 These costs are estimates. Cost Explorer shows account-level billing. If
 the account is shared, the dashboard shows only this computer's usage.
+
+## Choosing a provider
+
+The **Provider** dropdown at the top of the dashboard filters every panel by
+the `anthropic_provider` label. Leave it on All to see the combined total, or
+pick `bedrock` or `firstParty` to compare them. Usage through a custom base
+URL, such as a local model server, is not priced. It appears in the **Models
+without rates** panel.
 
 ## Reading the cache health panels
 
@@ -170,7 +185,8 @@ the account is shared, the dashboard shows only this computer's usage.
 
 1. Check the **Models without rates** panel.
 2. Get the model's rates from Cost Explorer, as in Step 5.
-3. Add an entry under `models` in `pricing/bedrock-rates.json`.
+3. Add an entry under `models` in the rates file for that provider
+   (`pricing/bedrock-rates.json` or `pricing/anthropic-rates.json`).
 4. Run `python3 render_bedrock_panels.py`, then `./apply.sh`.
 
 ## Troubleshooting
