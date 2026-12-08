@@ -9,6 +9,8 @@ Versions are git tags of the form `vMAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 ### Added
 
 - `Provider` dashboard variable. It filters every panel by the
